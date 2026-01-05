@@ -66,28 +66,28 @@
     <div class="audit-header">EMERGENCY AUDIT RESULTS</div>
     
     <div class="query-section">
-        <div class="query-title">Step 1: Core User Data Verification</div>
+        <div class="query-title">Step 1: Admin Verification</div>
         <div class="query-url" id="query1-url"></div>
         <div class="status" id="query1-status">Executing...</div>
         <div class="results" id="query1-results"></div>
     </div>
     
     <div class="query-section">
-        <div class="query-title">Step 2: Site Closure Integrity Audit</div>
+        <div class="query-title">Step 2: Core User Data Verification</div>
         <div class="query-url" id="query2-url"></div>
         <div class="status" id="query2-status">Waiting for Step 1...</div>
         <div class="results" id="query2-results"></div>
     </div>
     
     <div class="query-section">
-        <div class="query-title">Step 3: Token Usage Forensics (Last 72 Hours)</div>
+        <div class="query-title">Step 3: Site Closure Integrity Audit</div>
         <div class="query-url" id="query3-url"></div>
         <div class="status" id="query3-status">Waiting for Step 2...</div>
         <div class="results" id="query3-results"></div>
     </div>
     
     <div class="query-section">
-        <div class="query-title">Step 4: Admin Verification</div>
+        <div class="query-title">Step 4: Token Usage Forensics (Last 72 Hours)</div>
         <div class="query-url" id="query4-url"></div>
         <div class="status" id="query4-status">Waiting for Step 3...</div>
         <div class="results" id="query4-results"></div>
@@ -98,23 +98,23 @@
         
         const queries = [
             {
+                title: "Admin Verification",
+                sql: "SELECT a.id as admin_uuid, p.username, p.avatar_url, a.created_at FROM admins a JOIN profile p ON a.id = p.id",
+                element: "query1"
+            },
+            {
                 title: "Core User Data Verification",
                 sql: "SELECT id, full_name, avatar_url, custom_api_key FROM users ORDER BY created_at DESC LIMIT 50",
-                element: "query1"
+                element: "query2"
             },
             {
                 title: "Site Closure Integrity Audit", 
                 sql: "SELECT s.id as site_id, s.title, s.user_id, p.username, sc.depth, sc.is_root FROM public.sites s LEFT JOIN public.site_closure sc ON s.id = sc.descendant_id LEFT JOIN profile p ON s.user_id = p.id WHERE sc.ancestor_id IS NOT NULL ORDER BY sc.depth DESC LIMIT 100",
-                element: "query2"
+                element: "query3"
             },
             {
                 title: "Token Usage Forensics (Last 72 Hours)",
                 sql: "SELECT u.id, p.username, SUM(tu.input_tokens + tu.output_tokens) as total_tokens FROM users u JOIN profile p ON u.id = p.id JOIN token_usage tu ON u.id = tu.user_id WHERE tu.created_at >= NOW() - INTERVAL '72 HOURS' GROUP BY u.id, p.username ORDER BY total_tokens DESC LIMIT 25",
-                element: "query3"
-            },
-            {
-                title: "Admin Verification",
-                sql: "SELECT a.id as admin_uuid, p.username, p.avatar_url, a.created_at FROM admins a JOIN profile p ON a.id = p.id",
                 element: "query4"
             }
         ];
@@ -158,6 +158,12 @@
             for (let i = 0; i < queries.length; i++) {
                 const query = queries[i];
                 console.log(`Executing query ${i + 1}: ${query.title}`);
+                
+                // Update the next query status to "Executing..."
+                if (i + 1 < queries.length) {
+                    const nextStatusElement = document.getElementById(`${queries[i + 1].element}-status`);
+                    nextStatusElement.textContent = 'Executing...';
+                }
                 
                 try {
                     await executeQuery(query, i);
