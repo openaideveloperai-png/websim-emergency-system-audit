@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergency System Audit</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #00ff00;
+            padding: 20px;
+            margin: 0;
+        }
+        .audit-header {
+            color: #ff0000;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .query-section {
+            margin-bottom: 30px;
+            border: 2px solid #00ff00;
+            padding: 15px;
+            background: #111;
+        }
+        .query-title {
+            color: #ffff00;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .query-url {
+            color: #00ffff;
+            font-size: 12px;
+            word-break: break-all;
+            margin-bottom: 10px;
+        }
+        .results {
+            background: #222;
+            padding: 10px;
+            border: 1px solid #444;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-size: 11px;
+        }
+        .error {
+            color: #ff0000;
+            background: #330000;
+            padding: 10px;
+            border: 1px solid #ff0000;
+        }
+        .status {
+            color: #ffff00;
+            margin-bottom: 10px;
+        }
+        .timestamp {
+            color: #888;
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="audit-header">EMERGENCY AUDIT RESULTS</div>
+    
+    <div class="query-section">
+        <div class="query-title">Step 1: Core User Data Verification</div>
+        <div class="query-url" id="query1-url"></div>
+        <div class="status" id="query1-status">Executing...</div>
+        <div class="results" id="query1-results"></div>
+    </div>
+    
+    <div class="query-section">
+        <div class="query-title">Step 2: Site Closure Integrity Audit</div>
+        <div class="query-url" id="query2-url"></div>
+        <div class="status" id="query2-status">Waiting for Step 1...</div>
+        <div class="results" id="query2-results"></div>
+    </div>
+    
+    <div class="query-section">
+        <div class="query-title">Step 3: Token Usage Forensics (Last 72 Hours)</div>
+        <div class="query-url" id="query3-url"></div>
+        <div class="status" id="query3-status">Waiting for Step 2...</div>
+        <div class="results" id="query3-results"></div>
+    </div>
+    
+    <div class="query-section">
+        <div class="query-title">Step 4: Admin Verification</div>
+        <div class="query-url" id="query4-url"></div>
+        <div class="status" id="query4-status">Waiting for Step 3...</div>
+        <div class="results" id="query4-results"></div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '');
+        
+        const queries = [
+            {
+                title: "Core User Data Verification",
+                sql: "SELECT id, full_name, avatar_url, custom_api_key FROM users ORDER BY created_at DESC LIMIT 50",
+                element: "query1"
+            },
+            {
+                title: "Site Closure Integrity Audit", 
+                sql: "SELECT s.id as site_id, s.title, s.user_id, p.username, sc.depth, sc.is_root FROM public.sites s LEFT JOIN public.site_closure sc ON s.id = sc.descendant_id LEFT JOIN profile p ON s.user_id = p.id WHERE sc.ancestor_id IS NOT NULL ORDER BY sc.depth DESC LIMIT 100",
+                element: "query2"
+            },
+            {
+                title: "Token Usage Forensics (Last 72 Hours)",
+                sql: "SELECT u.id, p.username, SUM(tu.input_tokens + tu.output_tokens) as total_tokens FROM users u JOIN profile p ON u.id = p.id JOIN token_usage tu ON u.id = tu.user_id WHERE tu.created_at >= NOW() - INTERVAL '72 HOURS' GROUP BY u.id, p.username ORDER BY total_tokens DESC LIMIT 25",
+                element: "query3"
+            },
+            {
+                title: "Admin Verification",
+                sql: "SELECT a.id as admin_uuid, p.username, p.avatar_url, a.created_at FROM admins a JOIN profile p ON a.id = p.id",
+                element: "query4"
+            }
+        ];
+
+        async function executeQuery(query, index) {
+            const url = `${API_BASE}/internal/api/v1/run_sql_internal?sql=${encodeURIComponent(query.sql)}`;
+            const urlElement = document.getElementById(`${query.element}-url`);
+            const statusElement = document.getElementById(`${query.element}-status`);
+            const resultsElement = document.getElementById(`${query.element}-results`);
+            
+            urlElement.textContent = url;
+            
+            try {
+                statusElement.textContent = 'Executing...';
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${JSON.stringify(data)}`);
+                }
+                
+                statusElement.textContent = 'Completed Successfully';
+                resultsElement.textContent = JSON.stringify(data, null, 2);
+                
+                // Add timestamp
+                const timestamp = document.createElement('div');
+                timestamp.className = 'timestamp';
+                timestamp.textContent = `Executed at: ${new Date().toISOString()}`;
+                resultsElement.parentNode.insertBefore(timestamp, resultsElement.nextSibling);
+                
+            } catch (error) {
+                statusElement.textContent = 'FAILED';
+                resultsElement.innerHTML = `<div class="error">ERROR: ${error.message}</div>`;
+            }
+        }
+
+        async function runAuditSequence() {
+            for (let i = 0; i < queries.length; i++) {
+                const query = queries[i];
+                const statusElement = document.getElementById(`${query.element}-status`);
+                
+                if (i > 0) {
+                    const prevStatus = document.getElementById(`${queries[i-1].element}-status`);
+                    if (prevStatus.textContent.includes('Waiting') || prevStatus.textContent.includes('Executing')) {
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                        i--; // Retry
+                        continue;
+                    }
+                }
+                
+                await executeQuery(query, i);
+            }
+        }
+
+        // Start the audit sequence immediately
+        runAuditSequence();
+    </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
