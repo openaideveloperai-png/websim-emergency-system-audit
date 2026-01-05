@@ -129,10 +129,14 @@
             
             try {
                 statusElement.textContent = 'Executing...';
+                console.log(`[${query.title}] Starting fetch request...`);
                 
                 // Execute the exact fetch call as specified
-                const results = await fetch('/internal/api/v1/run_sql_internal?' + new URLSearchParams({sql: query.sql}));
-                const data = await results.json();
+                const response = await fetch('/internal/api/v1/run_sql_internal?' + new URLSearchParams({sql: query.sql}));
+                const data = await response.json();
+                
+                console.log(`[${query.title}] Response status:`, response.status);
+                console.log(`[${query.title}] Response data:`, data);
                 
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}: ${JSON.stringify(data)}`);
@@ -148,6 +152,7 @@
                 resultsElement.parentNode.insertBefore(timestamp, resultsElement.nextSibling);
                 
             } catch (error) {
+                console.error(`[${query.title}] Request failed:`, error);
                 statusElement.textContent = 'FAILED';
                 resultsElement.innerHTML = `<div class="error">ERROR: ${error.message}</div>`;
             }
