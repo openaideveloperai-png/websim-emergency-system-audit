@@ -129,14 +129,10 @@
             
             try {
                 statusElement.textContent = 'Executing...';
-                console.log(`[${query.title}] Starting fetch request...`);
                 
-                // Execute the exact fetch call as specified
+                // Execute the actual fetch call
                 const response = await fetch('/internal/api/v1/run_sql_internal?' + new URLSearchParams({sql: query.sql}));
                 const data = await response.json();
-                
-                console.log(`[${query.title}] Response status:`, response.status);
-                console.log(`[${query.title}] Response data:`, data);
                 
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}: ${JSON.stringify(data)}`);
@@ -152,32 +148,31 @@
                 resultsElement.parentNode.insertBefore(timestamp, resultsElement.nextSibling);
                 
             } catch (error) {
-                console.error(`[${query.title}] Request failed:`, error);
                 statusElement.textContent = 'FAILED';
                 resultsElement.innerHTML = `<div class="error">ERROR: ${error.message}</div>`;
             }
         }
 
         async function runAuditSequence() {
+            console.log('Starting audit sequence...');
             for (let i = 0; i < queries.length; i++) {
                 const query = queries[i];
-                const statusElement = document.getElementById(`${query.element}-status`);
+                console.log(`Executing query ${i + 1}: ${query.title}`);
                 
-                if (i > 0) {
-                    const prevStatus = document.getElementById(`${queries[i-1].element}-status`);
-                    if (prevStatus.textContent.includes('Waiting') || prevStatus.textContent.includes('Executing')) {
-                        await new Promise(resolve => setTimeout(resolve, 100));
-                        i--; // Retry
-                        continue;
-                    }
+                try {
+                    await executeQuery(query, i);
+                    console.log(`Query ${i + 1} completed`);
+                } catch (error) {
+                    console.error(`Query ${i + 1} failed:`, error);
                 }
-                
-                await executeQuery(query, i);
             }
+            console.log('Audit sequence completed');
         }
 
-        // Start the audit sequence immediately
-        runAuditSequence();
+        // Start the audit sequence immediately with error handling
+        runAuditSequence().catch(error => {
+            console.error('Audit sequence failed:', error);
+        });
     </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
