@@ -130,8 +130,9 @@
             try {
                 statusElement.textContent = 'Executing...';
                 
-                const response = await fetch(url);
-                const data = await response.json();
+                // Execute the exact fetch call as specified
+                const results = await fetch('/internal/api/v1/run_sql_internal?' + new URLSearchParams({sql: query.sql}));
+                const data = await results.json();
                 
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}: ${JSON.stringify(data)}`);
